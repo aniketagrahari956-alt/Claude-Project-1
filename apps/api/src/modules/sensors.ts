@@ -73,7 +73,7 @@ sensorsRouter.post('/environments/:envId/sensors', async (req, res) => {
   res.status(201).json({ sensor: sensorDTO(sensor), apiKey });
 });
 
-async function backfillSimulated(sensor: SensorRow, longitude: number, spanS: number, stepS: number) {
+export async function backfillSimulated(sensor: SensorRow, longitude: number, spanS: number, stepS: number) {
   let state = initialSignalState(hashSeed(sensor.id));
   const cfg = sensor.config as Record<string, unknown>;
   const now = Date.now();
