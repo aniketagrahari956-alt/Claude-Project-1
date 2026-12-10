@@ -9,7 +9,7 @@ _Last updated: 2026-12-10_
 | 3 | Frontend / backend / database foundations | ✅ Complete |
 | 4 | Authentication & project management | ✅ Complete |
 | 5 | 3D environment editor | ✅ Complete |
-| 6 | GIS integration | ⬜ Not started |
+| 6 | GIS integration | ✅ Complete |
 | 7 | Simulation modules | 🟡 Engine + API + editor dock done; control-panel page pending |
 | 8 | Monitoring & analytics | ⬜ Not started |
 | 9 | Testing, security, optimization | ⬜ Not started |
@@ -73,3 +73,21 @@ _Last updated: 2026-12-10_
   pedestrians, density & PM2.5 heatmaps, moving objects).
 * Tests: 21 web unit tests (geometry, editor store) + Playwright E2E
   (place → edit → undo/redo → draw road → save → reload → delete) passing.
+
+## Phase 6 — GIS integration (complete)
+
+* `/map`: MapLibre GL map (configurable raster basemap, OSM by default),
+  scene objects projected to WGS84 and streamed by viewport bbox (zoom ≥ 13),
+  3D building extrusion toggle, imported vector layers streamed from PostGIS
+  by bbox, sensor markers, environment origin marker.
+* Layer manager: visibility, colour, opacity, zoom-to-extent, delete.
+* Import: GeoJSON (OSM-style tag classification → buildings/roads/trees/
+  zones/markers), CSV points, ESRI ASCII elevation grids (become terrain).
+* Click a feature → attributes; click empty map → PostGIS geodesic
+  nearby search (50 m).
+* `samples/`: demo district GeoJSON, CSV sites and an elevation grid.
+* Fixed while testing: MapLibre 6 worker not emitted by the bundler (now
+  served from `/vendor`), map container collapsing to 0 px height, stale
+  terrain status after elevation import.
+* Tests: geo projection unit tests; Playwright GIS E2E (invalid file
+  rejected, GeoJSON → 101 scene objects, elevation grid → terrain).
