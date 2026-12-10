@@ -10,7 +10,7 @@ _Last updated: 2026-12-10_
 | 4 | Authentication & project management | ✅ Complete |
 | 5 | 3D environment editor | ✅ Complete |
 | 6 | GIS integration | ✅ Complete |
-| 7 | Simulation modules | 🟡 Engine + API + editor dock done; control-panel page pending |
+| 7 | Simulation modules | ✅ Complete |
 | 8 | Monitoring & analytics | ⬜ Not started |
 | 9 | Testing, security, optimization | ⬜ Not started |
 | 10 | Deployment & documentation | ⬜ Not started |
@@ -91,3 +91,21 @@ _Last updated: 2026-12-10_
   terrain status after elevation import.
 * Tests: geo projection unit tests; Playwright GIS E2E (invalid file
   rejected, GeoJSON → 101 scene objects, elevation grid → terrain).
+
+## Phase 7 — Simulation modules (complete)
+
+* Engine (`packages/sim`): road graph + A*, IDM traffic with junction
+  reservations, social-force pedestrians with density grid, atmosphere
+  (diurnal temperature, Magnus humidity, NOAA solar, Haurwitz irradiance,
+  PM2.5 advection–diffusion), movers along waypoint paths, seeded RNG.
+* Server runner (`simManager`): fixed-step loop, pause/resume/stop/speed,
+  5 Hz WebSocket frames, metric sampling to PostgreSQL, orphan recovery,
+  concurrency cap.
+* `/simulations`: configuration CRUD with a structured parameter editor,
+  simulation-world inspection (roads, graph nodes/edges, junctions, zones,
+  obstacles, movers), live run panel (KPIs, live charts, top-down canvas),
+  run history, multi-run comparison, CSV export.
+* Editor dock: start/steer runs and watch vehicles, pedestrians, density
+  and PM2.5 heatmaps in 3D.
+* Tests: sim engine unit/perf tests; API run lifecycle tests; Playwright
+  simulation E2E (import roads → configure → run → live metrics → stop).

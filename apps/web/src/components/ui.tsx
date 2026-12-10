@@ -169,9 +169,9 @@ export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; on
 
 export function Stat({ label, value, unit, sub, tone }: { label: string; value: ReactNode; unit?: string; sub?: ReactNode; tone?: 'signal' | 'amber' | 'rose' | 'violet' }) {
   return (
-    <div className="panel px-4 py-3">
+    <div className="panel px-4 py-3" data-stat={label}>
       <div className="label">{label}</div>
-      <div className={clsx('readout mt-1 text-2xl font-semibold', tone === 'signal' && 'text-signal', tone === 'amber' && 'text-amber', tone === 'rose' && 'text-rose', tone === 'violet' && 'text-violet')}>
+      <div data-stat-value className={clsx('readout mt-1 text-2xl font-semibold', tone === 'signal' && 'text-signal', tone === 'amber' && 'text-amber', tone === 'rose' && 'text-rose', tone === 'violet' && 'text-violet')}>
         {value}
         {unit && <span className="ml-1 text-sm font-normal text-fog-400">{unit}</span>}
       </div>

@@ -1,6 +1,6 @@
 'use client';
 /** Lightweight SVG charts (no chart library dependency). */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 export const SERIES_COLORS = ['#2ee6d6', '#a78bfa', '#fbbf24', '#38bdf8', '#fb7185', '#a3e635', '#f472b6', '#94a3b8'];
 
@@ -44,7 +44,15 @@ export function LineChart({
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const W = 600;
+  // draw in real pixels so axis text keeps its size in narrow panels
+  const [W, setW] = useState(600);
+  useEffect(() => {
+    const el = ref.current?.parentElement;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => e && e.contentRect.width > 0 && setW(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const H = height;
   const pad = { l: 44, r: 12, t: 10, b: 22 };
   const { xmin, xmax, ymin, ymax } = useMemo(() => {
@@ -75,7 +83,7 @@ export function LineChart({
   const sx = (x: number) => pad.l + ((x - xmin) / (xmax - xmin)) * (W - pad.l - pad.r);
   const sy = (y: number) => pad.t + (1 - (y - ymin) / (ymax - ymin)) * (H - pad.t - pad.b);
   const yt = niceTicks(ymin, ymax);
-  const xt = niceTicks(xmin, xmax, 5);
+  const xt = niceTicks(xmin, xmax, Math.max(2, Math.min(6, Math.floor(W / 90))));
   const hoverX = hover !== null ? xmin + ((hover - pad.l) / (W - pad.l - pad.r)) * (xmax - xmin) : null;
 
   return (
