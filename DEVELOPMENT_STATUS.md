@@ -12,7 +12,7 @@ _Last updated: 2026-12-10_
 | 6 | GIS integration | ✅ Complete |
 | 7 | Simulation modules | ✅ Complete |
 | 8 | Monitoring & analytics | ✅ Complete |
-| 9 | Testing, security, optimization | ⬜ Not started |
+| 9 | Testing, security, optimization | ✅ Complete |
 | 10 | Deployment & documentation | ⬜ Not started |
 
 ## Phase 1 — Environment inspection (complete)
@@ -126,3 +126,22 @@ _Last updated: 2026-12-10_
   single-point series were invisible; bucketed history didn't refresh live.
 * Tests: Playwright monitoring E2E (simulated backfill, external ingestion
   → live value → alert, bad key → 401, analytics CSV download).
+
+## Phase 9 — Testing, security & optimization (complete)
+
+* Test totals: shared 32, sim 24, API 74 (integration against a real
+  PostGIS database), web 26 unit tests; 6 Playwright E2E specs against the
+  production build (editor, GIS import, simulation, monitoring/analytics,
+  settings/admin gate, large-scene streaming). All passing.
+* Security review: Content-Security-Policy added to the web app (no
+  `unsafe-eval` in production, tile and WebSocket origins derived from
+  env), `frame-ancestors 'none'`; auth rate limit now configurable
+  (`AUTH_RATE_LIMIT`, default 20 / 15 min / IP); `npm audit` reports
+  0 vulnerabilities; no `eval`/`dangerouslySetInnerHTML` in the codebase.
+* Performance: `src/scripts/bench-scene.ts` benchmark (20 000 buildings):
+  bulk insert 3.3 s, extent query 4.7 ms, 400 m chunk query p50 7.7 ms /
+  p95 9.7 ms, full pagination 0.77 s. Editor streams chunks within 800 m
+  of the camera target and now evicts chunks beyond 1.6 km (never evicting
+  unsaved or selected objects), keeping ~4.5k of 20k objects resident.
+  Frame rate measured only under SwiftShader software GL (4–8 fps), which
+  is not representative of a GPU; see docs/KNOWN_LIMITATIONS.md.

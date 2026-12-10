@@ -15,6 +15,8 @@ const schema = z.object({
   SENSOR_SIMULATOR_ENABLED: bool.default(true),
   SENSOR_SIMULATOR_TICK_MS: z.coerce.number().int().min(250).default(2000),
   READING_RETENTION_DAYS: z.coerce.number().int().min(1).default(30),
+  /** credential attempts per IP per 15 min (raise only for automated test environments) */
+  AUTH_RATE_LIMIT: z.coerce.number().int().min(1).max(10000).default(20),
   MAX_ACTIVE_SIMULATIONS: z.coerce.number().int().min(1).max(100).default(8),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   /** number of reverse proxies in front of the API (for client IP / rate limiting) */

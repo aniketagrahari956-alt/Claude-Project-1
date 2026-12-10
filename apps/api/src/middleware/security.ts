@@ -47,7 +47,7 @@ export const globalLimiter = rateLimit({
 /** Strict limiter for credential endpoints (brute-force protection). */
 export const authLimiter = rateLimit({
   windowMs: 15 * 60_000,
-  limit: 20,
+  limit: config.AUTH_RATE_LIMIT,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   skip: () => isTest,

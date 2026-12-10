@@ -6,7 +6,7 @@
  */
 import type { ObjectType } from '@dt/shared';
 import { create } from 'zustand';
-import { CHUNK_SIZE } from '@/lib/geometry';
+import { CHUNK_SIZE, chunkKey } from '@/lib/geometry';
 import type { EnvironmentSummary, SceneObject, Vec3 } from '@/lib/types';
 
 export type Tool = 'select' | 'translate' | 'rotate' | 'scale' | 'place' | 'road' | 'zone' | 'measure';
@@ -60,6 +60,8 @@ export interface EditorState {
   setEnvironment(env: EnvironmentSummary): void;
   ingest(objs: SceneObject[], chunk?: string): void;
   setChunkMode(on: boolean): void;
+  /** Drops loaded chunks not in `keep` (never unsaved or selected objects). */
+  evictChunks(keep: Set<string>): number;
   setTool(t: Tool): void;
   setTemplate(t: Template | null): void;
   select(id: string | null, additive?: boolean): void;
@@ -236,6 +238,24 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     setChunkMode(on) {
       set({ chunkMode: on });
+    },
+    evictChunks(keep) {
+      const s = get();
+      const drop = [...s.loadedChunks].filter((k) => !keep.has(k));
+      if (!drop.length) return 0;
+      const dropSet = new Set(drop);
+      const sel = new Set(s.selected);
+      const objs: Record<string, SceneObject> = {};
+      let removed = 0;
+      for (const [id, o] of Object.entries(s.objects)) {
+        const pinned = sel.has(id) || s.created.has(id) || s.updated.has(id);
+        if (!pinned && dropSet.has(chunkKey(o.position[0], o.position[2]))) removed++;
+        else objs[id] = o;
+      }
+      const loaded = new Set(s.loadedChunks);
+      drop.forEach((k) => loaded.delete(k));
+      set({ objects: objs, loadedChunks: loaded });
+      return removed;
     },
     setTool(tool) {
       set({ tool, pathTarget: tool === 'road' ? get().pathTarget : null, drawPoints: tool === 'road' || tool === 'zone' ? get().drawPoints : [], measure: tool === 'measure' ? get().measure : [], template: tool === 'place' ? get().template : null });

@@ -871,6 +871,8 @@ function ChunkLoader({ envId }: { envId: string }) {
     if (clock.elapsedTime - last.current < 0.75) return;
     last.current = clock.elapsedTime;
     const s = useEditor.getState();
+    // keep a wider ring than we load so small camera moves don't thrash
+    s.evictChunks(new Set(chunksAround(controls.target.x, controls.target.z, 1600)));
     for (const key of chunksAround(controls.target.x, controls.target.z, 800)) {
       if (s.loadedChunks.has(key) || loading.current.has(key)) continue;
       loading.current.add(key);

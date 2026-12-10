@@ -174,3 +174,19 @@ describe('editor store', () => {
     expect(chunksAround(0, 0, 400)).toContain('-1,-1');
   });
 });
+
+describe('chunk eviction', () => {
+  it('evicts far chunks but keeps unsaved and selected objects', () => {
+    const at = (id: string, x: number): SceneObject => ({ ...persisted(id), position: [x, 0, 0] });
+    S().init('env1', env, true);
+    S().ingest([at('near', 10), at('far1', 5000), at('far2', 5010), at('farSel', 5020)], '0,0');
+    S().ingest([], '12,0');
+    S().update('far2', { name: 'edited' });
+    S().select('farSel');
+    const removed = S().evictChunks(new Set(['0,0']));
+    expect(removed).toBe(1);
+    expect(Object.keys(S().objects).sort()).toEqual(['far2', 'farSel', 'near']);
+    expect(S().loadedChunks.has('12,0')).toBe(false);
+    expect(S().loadedChunks.has('0,0')).toBe(true);
+  });
+});
