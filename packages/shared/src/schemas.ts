@@ -70,6 +70,36 @@ const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Expected #RRGGBB');
 const name = (max = 120) => z.string().trim().min(1).max(max);
 const jsonRecord = z.record(z.string().max(64), z.unknown());
 
+
+/**
+ * Builds a PATCH schema from a create schema: every field optional, and —
+ * crucially — with defaults removed (recursively for nested objects). In
+ * Zod 4, `.partial()` still applies `.default()` values, which would make a
+ * partial update silently reset omitted fields to their defaults.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function patchOf<T extends z.ZodObject<any>>(schema: T): z.ZodObject<{ [K in keyof T['shape']]: z.ZodOptional<z.ZodType<z.output<T['shape'][K]>, z.input<T['shape'][K]>>> }> {
+  const shape: Record<string, z.ZodType> = {};
+  for (const [k, field] of Object.entries(schema.shape as Record<string, z.ZodType>)) {
+    shape[k] = stripDefaults(field).optional();
+  }
+  return z.object(shape) as never;
+}
+
+function stripDefaults(f: z.ZodType): z.ZodType {
+  let cur: z.ZodType = f;
+  let nullable = false;
+  for (;;) {
+    if (cur instanceof z.ZodDefault || cur instanceof z.ZodPrefault || cur instanceof z.ZodOptional) cur = cur.unwrap() as z.ZodType;
+    else if (cur instanceof z.ZodNullable) {
+      nullable = true;
+      cur = cur.unwrap() as z.ZodType;
+    } else break;
+  }
+  if (cur instanceof z.ZodObject) cur = patchOf(cur);
+  return nullable ? cur.nullable() : cur;
+}
+
 /* ----------------------------------------------------------------------------
  * Auth
  * ------------------------------------------------------------------------- */
@@ -120,10 +150,9 @@ export const createProjectSchema = z.object({
 });
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 
-export const updateProjectSchema = createProjectSchema
-  .omit({ organizationId: true })
-  .partial()
-  .extend({ archived: z.boolean().optional() });
+export const updateProjectSchema = patchOf(createProjectSchema.omit({ organizationId: true })).extend({
+  archived: z.boolean().optional(),
+});
 
 export const addProjectMemberSchema = z.object({
   email: z.email().transform((e) => e.toLowerCase()),
@@ -219,7 +248,7 @@ export const createSceneObjectSchema = sceneObjectBase.superRefine((o, ctx) => {
 });
 export type CreateSceneObjectInput = z.input<typeof createSceneObjectSchema>;
 
-export const updateSceneObjectSchema = sceneObjectBase.omit({ type: true }).partial();
+export const updateSceneObjectSchema = patchOf(sceneObjectBase.omit({ type: true }));
 
 /** Batch save from the editor: creates (with client temp ids), updates and deletes in one transaction. */
 export const sceneBatchSchema = z.object({
@@ -269,10 +298,9 @@ export const createSensorSchema = z.object({
   intervalSeconds: z.number().int().min(1).max(3600).default(10),
   config: simulatedSensorConfigSchema.prefault({}),
 });
-export const updateSensorSchema = createSensorSchema
-  .omit({ type: true, source: true })
-  .partial()
-  .extend({ status: z.enum(SENSOR_STATUSES).optional() });
+export const updateSensorSchema = patchOf(createSensorSchema.omit({ type: true, source: true })).extend({
+  status: z.enum(SENSOR_STATUSES).optional(),
+});
 
 export const readingsQuerySchema = z.object({
   from: z.coerce.date().optional(),
@@ -356,7 +384,7 @@ export const createSimulationConfigSchema = z.object({
   kind: z.enum(SIMULATION_KINDS).default('COMBINED'),
   params: simulationParamsSchema.prefault({}),
 });
-export const updateSimulationConfigSchema = createSimulationConfigSchema.partial();
+export const updateSimulationConfigSchema = patchOf(createSimulationConfigSchema);
 
 export const simulationControlSchema = z.object({
   action: z.enum(['pause', 'resume', 'stop', 'speed']),

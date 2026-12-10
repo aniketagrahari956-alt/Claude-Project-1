@@ -1,0 +1,492 @@
+// Digital Twin Platform — relational model
+// PostgreSQL 16 + PostGIS 3. Spatial columns are declared as Unsupported and
+// accessed through parameterised raw SQL (see src/modules/gis).
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+enum SystemRole {
+  USER
+  ADMIN
+}
+
+enum OrgRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum ProjectRole {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+enum ProjectKind {
+  CITY
+  BUILDING
+  CAMPUS
+  INDUSTRIAL
+  TRANSPORT
+  COMMERCIAL
+  INFRASTRUCTURE
+}
+
+enum ObjectType {
+  BUILDING
+  ROAD
+  TREE
+  SENSOR
+  PROP
+  MODEL
+  MARKER
+  ZONE
+}
+
+enum SensorType {
+  TEMPERATURE
+  HUMIDITY
+  AIR_QUALITY
+  NOISE
+  TRAFFIC_COUNTER
+  OCCUPANCY
+  ENERGY
+  VIBRATION
+}
+
+enum SensorStatus {
+  ONLINE
+  OFFLINE
+  DEGRADED
+  MAINTENANCE
+}
+
+enum SensorSource {
+  SIMULATED
+  EXTERNAL
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum SimulationKind {
+  TRAFFIC
+  PEDESTRIAN
+  ENVIRONMENT
+  COMBINED
+}
+
+enum RunStatus {
+  RUNNING
+  PAUSED
+  COMPLETED
+  STOPPED
+  FAILED
+}
+
+enum AssetKind {
+  MODEL
+  TEXTURE
+  GIS
+  OTHER
+}
+
+enum LayerKind {
+  VECTOR
+  ELEVATION
+}
+
+// ─── Identity ────────────────────────────────────────────────────────────────
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passwordHash String
+  role         SystemRole @default(USER)
+  disabled     Boolean    @default(false)
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  sessions         Session[]
+  orgMemberships   OrgMember[]
+  projectMembers   ProjectMember[]
+  ownedProjects    Project[]          @relation("ProjectOwner")
+  assets           Asset[]
+  auditLogs        AuditLog[]
+  simConfigs       SimulationConfig[]
+  simRuns          SimulationRun[]
+  acknowledgedAlerts Alert[]
+}
+
+/// Refresh-token sessions (token stored as SHA-256 hash, rotated on use).
+model Session {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  familyId   String
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedBy String?
+  userAgent  String?
+  ip         String?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members  OrgMember[]
+  projects Project[]
+}
+
+model OrgMember {
+  orgId     String
+  userId    String
+  role      OrgRole  @default(MEMBER)
+  createdAt DateTime @default(now())
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([orgId, userId])
+  @@index([userId])
+}
+
+// ─── Projects & environments ─────────────────────────────────────────────────
+
+model Project {
+  id          String      @id @default(cuid())
+  orgId       String
+  ownerId     String
+  name        String
+  description String      @default("")
+  kind        ProjectKind @default(CITY)
+  latitude    Float
+  longitude   Float
+  archived    Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  org          Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  owner        User            @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members      ProjectMember[]
+  environments Environment[]
+  assets       Asset[]
+
+  @@index([orgId, archived])
+  @@index([ownerId])
+}
+
+model ProjectMember {
+  projectId String
+  userId    String
+  role      ProjectRole
+  createdAt DateTime    @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@index([userId])
+}
+
+model Environment {
+  id          String   @id @default(cuid())
+  projectId   String
+  name        String
+  description String   @default("")
+  originLat   Float
+  originLon   Float
+  /// TerrainSettings (validated by @dt/shared terrainSchema)
+  terrain     Json
+  /// LightingSettings
+  lighting    Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project    Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  objects    SceneObject[]
+  layers     GeoLayer[]
+  sensors    Sensor[]
+  alerts     Alert[]
+  simConfigs SimulationConfig[]
+
+  @@index([projectId])
+}
+
+model SceneObject {
+  id            String     @id @default(cuid())
+  environmentId String
+  type          ObjectType
+  name          String
+  layer         String     @default("default")
+  posX          Float      @default(0)
+  posY          Float      @default(0)
+  posZ          Float      @default(0)
+  rotX          Float      @default(0)
+  rotY          Float      @default(0)
+  rotZ          Float      @default(0)
+  scaleX        Float      @default(1)
+  scaleY        Float      @default(1)
+  scaleZ        Float      @default(1)
+  color         String?
+  /// Road centreline / zone polygon: [{x,z}] in world coordinates
+  geometry      Json?
+  properties    Json       @default("{}")
+  assetId       String?
+  visible       Boolean    @default(true)
+  locked        Boolean    @default(false)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  environment Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  asset       Asset?      @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  building    Building?
+  sensors     Sensor[]
+
+  @@index([environmentId, posX, posZ])
+  @@index([environmentId, type])
+  @@index([environmentId, layer])
+  @@index([assetId])
+}
+
+/// 1:1 extension of SceneObject for type = BUILDING
+model Building {
+  objectId          String  @id
+  floors            Int     @default(4)
+  height            Float   @default(14)
+  /// footprint polygon relative to the object position: [{x,z}]
+  footprint         Json?
+  usage             String  @default("mixed")
+  yearBuilt         Int?
+  occupancyCapacity Int?
+
+  object SceneObject @relation(fields: [objectId], references: [id], onDelete: Cascade)
+}
+
+// ─── GIS ─────────────────────────────────────────────────────────────────────
+
+model GeoLayer {
+  id            String    @id @default(cuid())
+  environmentId String
+  name          String
+  kind          LayerKind @default(VECTOR)
+  sourceFormat  String
+  visible       Boolean   @default(true)
+  style         Json      @default("{}")
+  featureCount  Int       @default(0)
+  /// [west, south, east, north]
+  bbox          Json?
+  /// ELEVATION layers: { ncols, nrows, xllcorner, yllcorner, cellsize, min, max, values[] }
+  raster        Json?
+  assetId       String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  environment Environment  @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  asset       Asset?       @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  features    GeoFeature[]
+
+  @@index([environmentId])
+}
+
+model GeoFeature {
+  id         String                                 @id @default(cuid())
+  layerId    String
+  properties Json                                   @default("{}")
+  geomType   String
+  /// WGS84 geometry; GiST-indexed (see migration)
+  geom       Unsupported("geometry(Geometry,4326)")
+
+  layer GeoLayer @relation(fields: [layerId], references: [id], onDelete: Cascade)
+
+  @@index([layerId])
+}
+
+// ─── Monitoring ──────────────────────────────────────────────────────────────
+
+model Sensor {
+  id              String       @id @default(cuid())
+  environmentId   String
+  objectId        String?
+  name            String
+  type            SensorType
+  unit            String
+  source          SensorSource @default(SIMULATED)
+  status          SensorStatus @default(ONLINE)
+  posX            Float        @default(0)
+  posY            Float        @default(2)
+  posZ            Float        @default(0)
+  intervalSeconds Int          @default(10)
+  thresholdLow    Float?
+  thresholdHigh   Float?
+  /// simulated signal model configuration + internal generator state
+  config          Json         @default("{}")
+  /// SHA-256 of the device ingestion key (EXTERNAL sensors)
+  apiKeyHash      String?      @unique
+  lastValue       Float?
+  lastSeenAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  environment Environment     @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  object      SceneObject?    @relation(fields: [objectId], references: [id], onDelete: SetNull)
+  readings    SensorReading[]
+  alerts      Alert[]
+
+  @@index([environmentId])
+  @@index([source, status])
+}
+
+model SensorReading {
+  id       BigInt   @id @default(autoincrement())
+  sensorId String
+  ts       DateTime
+  value    Float
+  /// true when the value was flagged as anomalous (out of threshold / fault)
+  flagged  Boolean  @default(false)
+
+  sensor Sensor @relation(fields: [sensorId], references: [id], onDelete: Cascade)
+
+  @@index([sensorId, ts(sort: Desc)])
+}
+
+model Alert {
+  id               String        @id @default(cuid())
+  environmentId    String
+  sensorId         String?
+  severity         AlertSeverity
+  /// threshold | offline | online | system — used for de-duplication
+  kind             String        @default("threshold")
+  message          String
+  value            Float?
+  createdAt        DateTime      @default(now())
+  acknowledgedAt   DateTime?
+  acknowledgedById String?
+
+  environment    Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  sensor         Sensor?     @relation(fields: [sensorId], references: [id], onDelete: Cascade)
+  acknowledgedBy User?       @relation(fields: [acknowledgedById], references: [id], onDelete: SetNull)
+
+  @@index([environmentId, createdAt(sort: Desc)])
+  @@index([sensorId, createdAt(sort: Desc)])
+}
+
+// ─── Simulation ──────────────────────────────────────────────────────────────
+
+model SimulationConfig {
+  id            String         @id @default(cuid())
+  environmentId String
+  name          String
+  kind          SimulationKind @default(COMBINED)
+  /// SimulationParams (validated by @dt/shared simulationParamsSchema)
+  params        Json
+  createdById   String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  environment Environment     @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  createdBy   User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  runs        SimulationRun[]
+
+  @@index([environmentId])
+}
+
+model SimulationRun {
+  id             String    @id @default(cuid())
+  configId       String
+  status         RunStatus @default(RUNNING)
+  /// snapshot of params at start (configs may change later)
+  params         Json
+  startedAt      DateTime  @default(now())
+  endedAt        DateTime?
+  simTimeSeconds Float     @default(0)
+  stepCount      Int       @default(0)
+  summary        Json?
+  error          String?
+  startedById    String?
+
+  config    SimulationConfig   @relation(fields: [configId], references: [id], onDelete: Cascade)
+  startedBy User?              @relation(fields: [startedById], references: [id], onDelete: SetNull)
+  metrics   SimulationMetric[]
+
+  @@index([configId, startedAt(sort: Desc)])
+  @@index([status])
+}
+
+/// Simulation results time series
+model SimulationMetric {
+  id      BigInt @id @default(autoincrement())
+  runId   String
+  simTime Float
+  key     String
+  value   Float
+
+  run SimulationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, key, simTime])
+}
+
+// ─── Assets & audit ──────────────────────────────────────────────────────────
+
+model Asset {
+  id           String    @id @default(cuid())
+  projectId    String
+  uploadedById String?
+  kind         AssetKind
+  filename     String
+  mimeType     String
+  sizeBytes    Int
+  storageKey   String    @unique
+  sha256       String
+  createdAt    DateTime  @default(now())
+
+  project    Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploadedBy User?         @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  objects    SceneObject[]
+  layers     GeoLayer[]
+
+  @@index([projectId])
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  userId     String?
+  orgId      String?
+  projectId  String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json     @default("{}")
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([orgId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+}
