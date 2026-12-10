@@ -1,0 +1,23 @@
+{
+  "name": "digital-twin-platform",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Web-based Digital Twin Platform: 3D environment builder, GIS, simulation, monitoring and analytics.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:api": "npm run dev -w @dt/api",
+    "dev:web": "npm run dev -w @dt/web",
+    "build": "npm run build -w @dt/api && npm run build -w @dt/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e -w @dt/web",
+    "db:migrate": "npm run db:migrate -w @dt/api",
+    "db:seed": "npm run db:seed -w @dt/api"
+  }
+}
