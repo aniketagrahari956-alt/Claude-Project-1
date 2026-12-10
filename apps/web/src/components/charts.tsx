@@ -135,6 +135,7 @@ export function LineChart({
             <g key={s.name}>
               {band && <path d={band} fill={c} opacity={0.12} />}
               <path d={d} fill="none" stroke={c} strokeWidth={1.6} strokeLinejoin="round" />
+              {s.points.length <= 3 && s.points.map(([x, y], k) => <circle key={k} cx={sx(x)} cy={sy(y)} r={3} fill={c} />)}
             </g>
           );
         })}

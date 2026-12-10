@@ -70,13 +70,15 @@ export function NumberInput({ value, onCommit, step = 1, min, max, className, di
       {...rest}
       key={value}
       type="number"
-      defaultValue={Number.isFinite(value) ? +value.toFixed(4) : 0}
+      defaultValue={Number.isFinite(value) ? +value.toFixed(4) : ''}
+      placeholder={Number.isFinite(value) ? undefined : '—'}
       step={step}
       min={min}
       max={max}
       disabled={disabled}
       className={clsx(inputCls, 'readout px-2 py-1 text-xs', className)}
       onBlur={(e) => {
+        if (e.currentTarget.value.trim() === '') return;
         const v = Number(e.currentTarget.value);
         if (Number.isFinite(v) && v !== value) onCommit(min !== undefined || max !== undefined ? Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v)) : v);
       }}

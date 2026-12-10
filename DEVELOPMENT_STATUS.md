@@ -11,7 +11,7 @@ _Last updated: 2026-12-10_
 | 5 | 3D environment editor | ✅ Complete |
 | 6 | GIS integration | ✅ Complete |
 | 7 | Simulation modules | ✅ Complete |
-| 8 | Monitoring & analytics | ⬜ Not started |
+| 8 | Monitoring & analytics | ✅ Complete |
 | 9 | Testing, security, optimization | ⬜ Not started |
 | 10 | Deployment & documentation | ⬜ Not started |
 
@@ -109,3 +109,20 @@ _Last updated: 2026-12-10_
   and PM2.5 heatmaps in 3D.
 * Tests: sim engine unit/perf tests; API run lifecycle tests; Playwright
   simulation E2E (import roads → configure → run → live metrics → stop).
+
+## Phase 8 — Monitoring & analytics (complete)
+
+* `/monitoring`: sensor registry (8 sensor types; simulated or external
+  source clearly labelled), live values over WebSocket with sparklines,
+  history charts (raw 1 h live, 5-min and hourly buckets with min/max band,
+  threshold lines), threshold/interval editing, maintenance mode, key
+  rotation, device-ingestion instructions, open alerts with acknowledge.
+* External sensors: one-time API key (stored hashed), `POST /api/ingest/readings`.
+* `/analytics`: per-project composition, building stock, sensor health,
+  environmental metrics, hourly trends, simulation outcomes; CSV/JSON
+  report export with a data-provenance note.
+* Fixed while testing: label element wrapping the data-source buttons
+  redirected clicks to the first option; empty number fields committed 0;
+  single-point series were invisible; bucketed history didn't refresh live.
+* Tests: Playwright monitoring E2E (simulated backfill, external ingestion
+  → live value → alert, bad key → 401, analytics CSV download).
