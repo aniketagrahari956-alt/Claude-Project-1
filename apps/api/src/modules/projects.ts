@@ -58,7 +58,7 @@ projectsRouter.get('/', async (req, res) => {
 
 projectsRouter.post('/', async (req, res) => {
   const input = createProjectSchema.parse(req.body);
-  // any org member except plain MEMBERs may create projects in the org
+  // every org member (owner, admin or member) may create projects in the org
   await requireOrgRole(req, input.organizationId, ['OWNER', 'ADMIN', 'MEMBER']);
   const project = await prisma.$transaction(async (tx) => {
     const p = await tx.project.create({

@@ -6,11 +6,11 @@ _Last updated: 2026-12-10_
 |------:|-------|--------|
 | 1 | Inspect environment & repository | ✅ Complete |
 | 2 | Architecture, implementation plan, schema | ✅ Complete |
-| 3 | Frontend / backend / database foundations | ⏳ In progress |
-| 4 | Authentication & project management | ⬜ Not started |
-| 5 | 3D environment editor | ⬜ Not started |
+| 3 | Frontend / backend / database foundations | ✅ Complete |
+| 4 | Authentication & project management | ✅ Complete |
+| 5 | 3D environment editor | ✅ Complete |
 | 6 | GIS integration | ⬜ Not started |
-| 7 | Simulation modules | 🟡 Engine done (packages/sim); API/UI integration pending |
+| 7 | Simulation modules | 🟡 Engine + API + editor dock done; control-panel page pending |
 | 8 | Monitoring & analytics | ⬜ Not started |
 | 9 | Testing, security, optimization | ⬜ Not started |
 | 10 | Deployment & documentation | ⬜ Not started |
@@ -41,3 +41,35 @@ _Last updated: 2026-12-10_
 * Bugs found & fixed while testing: junction reservations could be taken by
   non-leading vehicles (gridlock); spawn speed ignored available gap
   (overlaps); ASCII-grid sampling failed at exact cell edges (float error).
+
+## Phases 3–4 — Foundations, auth & project management (complete)
+
+* `apps/api`: Express 5 + Prisma 6 + PostGIS. Modules: auth (scrypt, JWT
+  access cookie + rotating refresh tokens with reuse detection, WS tickets),
+  orgs, projects/members/transfer/audit, environments, scene objects (bbox +
+  cursor streaming, transactional batch save), GIS import, sensors &
+  ingestion, alerts, simulations, assets, analytics, admin.
+* RBAC enforced in every route through `modules/access.ts`; non-members get 404.
+* DB-level protections: CHECK constraints, append-only audit trigger, GiST index.
+* 74 API integration tests (auth, permissions, scene, GIS, sensors,
+  simulations, assets/analytics, realtime) passing against PostgreSQL+PostGIS.
+* Web foundations: landing, login/register, dashboard, project explorer,
+  project detail (environments, members, assets, settings, audit).
+
+## Phase 5 — 3D environment editor (complete)
+
+* `/workspace/[envId]`: toolbar, library/outliner/layers panel, R3F viewport,
+  properties inspector, simulation dock.
+* Tools: select / move / rotate / scale gizmos, place from templates or
+  uploaded glTF models, road and zone pens, movement-path pen, measure, snap.
+* Undo/redo history, multi-select, duplicate, lock (object + layer),
+  layer visibility, keyboard shortcuts, unsaved-changes guard, batch save
+  with temp-id remapping (history stays valid after saving).
+* Performance: buildings and roads merged per 400 m chunk (one draw call per
+  chunk, face→object picking), instanced trees, glTF distance LOD, scenes
+  above 3000 objects stream by chunk around the camera.
+* Terrain (flat / procedural / imported elevation grid), solar lighting from
+  latitude/date/time, live sensor pins, live simulation overlay (vehicles,
+  pedestrians, density & PM2.5 heatmaps, moving objects).
+* Tests: 21 web unit tests (geometry, editor store) + Playwright E2E
+  (place → edit → undo/redo → draw road → save → reload → delete) passing.
