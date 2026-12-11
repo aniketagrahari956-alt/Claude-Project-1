@@ -58,3 +58,16 @@ describe('solar position', () => {
     expect(d[0]).toBeGreaterThan(0);
   });
 });
+
+describe('patch schemas', () => {
+  it('do not inject defaults for omitted fields (zod 4 partial pitfall)', async () => {
+    const { updateSceneObjectSchema, updateSensorSchema, updateProjectSchema, updateSimulationConfigSchema } = await import('../src/schemas');
+    expect(updateSceneObjectSchema.parse({ name: 'x' })).toEqual({ name: 'x' });
+    expect(updateSceneObjectSchema.parse({ building: { height: 30 } })).toEqual({ building: { height: 30 } });
+    expect(updateSensorSchema.parse({ name: 's' })).toEqual({ name: 's' });
+    expect(updateProjectSchema.parse({ name: 'p' })).toEqual({ name: 'p' });
+    expect(updateSimulationConfigSchema.parse({ name: 'n' })).toEqual({ name: 'n' });
+    expect(updateSceneObjectSchema.parse({ color: null })).toEqual({ color: null });
+    expect(updateSceneObjectSchema.safeParse({ scale: [0, 1, 1] }).success).toBe(false);
+  });
+});

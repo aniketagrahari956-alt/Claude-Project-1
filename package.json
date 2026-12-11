@@ -19,5 +19,9 @@
     "test:e2e": "npm run test:e2e -w @dt/web",
     "db:migrate": "npm run db:migrate -w @dt/api",
     "db:seed": "npm run db:seed -w @dt/api"
+  },
+  "overrides": {
+    "deepmerge-ts": "8.0.2",
+    "effect": "3.22.6"
   }
 }
