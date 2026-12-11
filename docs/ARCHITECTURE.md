@@ -27,6 +27,15 @@
   WebSockets connect directly to the API using a short-lived single-use
   ticket fetched over the authenticated REST API.
 
+## Deployment topology
+
+In production (`docker-compose.yml`) an nginx reverse proxy gives users a
+single origin: `/api/*` and `/ws` go straight to the API, everything else
+goes to the Next.js standalone server. `NEXT_PUBLIC_WS_URL` stays empty, so
+the browser opens `/ws` on the same host. In development the browser talks
+to Next.js (which rewrites `/api/*`) and to the API's WebSocket directly. See
+[DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## Coordinate system
 
 Each environment has a geographic origin. Scene coordinates are metres in a

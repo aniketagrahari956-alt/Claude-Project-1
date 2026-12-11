@@ -19,11 +19,15 @@ let purgeTimer: NodeJS.Timeout | null = null;
 let running = false;
 const rng = new Rng(Date.now() & 0x7fffffff);
 
-export async function sensorTick(now = new Date()) {
+/**
+ * One background tick: synthetic readings for SIMULATED sensors (unless
+ * `simulate` is false) and the offline watchdog for EXTERNAL sensors.
+ */
+export async function sensorTick(now = new Date(), { simulate = true }: { simulate?: boolean } = {}) {
   if (running) return;
   running = true;
   try {
-    const sensors = await prisma.sensor.findMany({
+    const sensors = !simulate ? [] : await prisma.sensor.findMany({
       where: { source: 'SIMULATED', status: { not: 'MAINTENANCE' } },
       include: { environment: { select: { originLon: true } } },
       take: 5000,
@@ -78,11 +82,16 @@ export async function purgeOldReadings() {
   if (r.count) logger.info({ count: r.count }, 'purged old sensor readings');
 }
 
+/**
+ * Starts the monitoring background service. The external-sensor watchdog and
+ * reading retention always run; SENSOR_SIMULATOR_ENABLED only controls
+ * whether synthetic readings are generated.
+ */
 export function startSensorSimulator() {
-  if (!config.SENSOR_SIMULATOR_ENABLED) return;
-  timer = setInterval(() => void sensorTick(), config.SENSOR_SIMULATOR_TICK_MS);
+  const simulate = config.SENSOR_SIMULATOR_ENABLED;
+  timer = setInterval(() => void sensorTick(new Date(), { simulate }), config.SENSOR_SIMULATOR_TICK_MS);
   purgeTimer = setInterval(() => void purgeOldReadings().catch((err) => logger.error({ err }, 'purge failed')), 3600_000);
-  logger.info({ tickMs: config.SENSOR_SIMULATOR_TICK_MS }, 'sensor simulator started');
+  logger.info({ tickMs: config.SENSOR_SIMULATOR_TICK_MS, simulate }, 'monitoring background service started');
 }
 
 export function stopSensorSimulator() {

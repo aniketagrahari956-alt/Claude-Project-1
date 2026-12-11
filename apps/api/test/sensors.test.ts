@@ -97,9 +97,11 @@ describe('sensors & monitoring', () => {
     expect((await request(app()).post('/api/ingest/readings').set('X-Sensor-Key', rot.body.apiKey).send({ readings: [{ value: 1 }] })).status).toBe(202);
   });
 
-  it('watchdog marks silent external sensors offline with an alert', async () => {
+  it('watchdog marks silent external sensors offline with an alert (even with synthetic generation off)', async () => {
     const ext = await prisma.sensor.findFirstOrThrow({ where: { name: 'Gateway PM2.5' } });
-    await sensorTick(new Date(Date.now() + 10 * 60_000));
+    const simCountBefore = await prisma.sensorReading.count({ where: { sensor: { source: 'SIMULATED' } } });
+    await sensorTick(new Date(Date.now() + 10 * 60_000), { simulate: false });
+    expect(await prisma.sensorReading.count({ where: { sensor: { source: 'SIMULATED' } } })).toBe(simCountBefore);
     const after = await prisma.sensor.findUniqueOrThrow({ where: { id: ext.id } });
     expect(after.status).toBe('OFFLINE');
     expect(await prisma.alert.count({ where: { sensorId: ext.id, message: { contains: 'went offline' } } })).toBe(1);

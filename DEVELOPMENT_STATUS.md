@@ -13,7 +13,7 @@ _Last updated: 2026-12-10_
 | 7 | Simulation modules | ✅ Complete |
 | 8 | Monitoring & analytics | ✅ Complete |
 | 9 | Testing, security, optimization | ✅ Complete |
-| 10 | Deployment & documentation | ⬜ Not started |
+| 10 | Deployment & documentation | ✅ Complete |
 
 ## Phase 1 — Environment inspection (complete)
 
@@ -145,3 +145,20 @@ _Last updated: 2026-12-10_
   unsaved or selected objects), keeping ~4.5k of 20k objects resident.
   Frame rate measured only under SwiftShader software GL (4–8 fps), which
   is not representative of a GPU; see docs/KNOWN_LIMITATIONS.md.
+
+## Phase 10 — Deployment & documentation (complete)
+
+* Docker: `apps/api/Dockerfile` (bundled API, production deps incl. Prisma
+  CLI, `migrate deploy` on start, non-root, healthcheck),
+  `apps/web/Dockerfile` (Next.js standalone, `NEXT_PUBLIC_*` build args),
+  `docker-compose.yml` (PostGIS, api, web, nginx), `deploy/nginx.conf`
+  (single origin for `/api`, `/ws`, `/`), root `.env.example`.
+* Verified without pulling base images (the registries rate-limited the
+  sandbox): every Dockerfile step was run on a clean build context, migrations
+  were applied to an empty database, and a scripted client went through
+  login, WS ticket, `/ws` and live readings via the real nginx config.
+  `docker compose up --build` itself has not been run here.
+* Fixed: disabling the sensor simulator also disabled the external-sensor
+  watchdog and reading retention. Both now always run (with a regression test).
+* Docs: README, docs/API.md, DATABASE.md, DEPLOYMENT.md, TESTING_REPORT.md,
+  KNOWN_LIMITATIONS.md, ROADMAP.md, COSTS.md; ARCHITECTURE.md updated.
